@@ -1,0 +1,71 @@
+# Stack de prod normalisée. Le nom de l'app est posé par scripts/init-app.sh.
+# Règle : aucun "ports:" — l'exposition passe par Traefik (réseau externe "proxy").
+
+name: APP_NAME
+
+services:
+  app:
+    image: ${IMAGE:-ghcr.io/5136siegfried/APP_NAME}:${IMAGE_TAG:-latest}
+    container_name: APP_NAME
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      SERVICE_NAME: APP_NAME
+      PORT: "8080"
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2).status == 200 else 1)"]
+      interval: 30s
+      timeout: 3s
+      start_period: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    # volumes:
+    #   - data:/data
+    networks:
+      - proxy
+    labels:
+      # --- Inventaire plateforme ---
+      app.name: APP_NAME
+      app.owner: "5136siegfried"
+      app.repo: "https://github.com/5136siegfried/APP_NAME"
+      app.status: "incubation"          # incubation | prod | archived
+
+      # --- Traefik : routage + TLS ---
+      traefik.enable: "true"
+      traefik.docker.network: proxy
+      traefik.http.routers.APP_NAME.rule: Host(`APP_NAME.${BASE_DOMAIN:-example.org}`)
+      traefik.http.routers.APP_NAME.entrypoints: websecure
+      traefik.http.routers.APP_NAME.tls.certresolver: letsencrypt
+      traefik.http.services.APP_NAME.loadbalancer.server.port: "8080"
+
+      # --- AutoKuma : sonde Uptime Kuma créée automatiquement ---
+      kuma.APP_NAME.http.name: APP_NAME
+      kuma.APP_NAME.http.url: https://APP_NAME.${BASE_DOMAIN:-example.org}/health
+      kuma.APP_NAME.http.interval: "60"
+
+      # --- Prometheus : découverte via docker_sd_configs ---
+      prometheus.scrape: "false"        # passer à "true" si /metrics existe
+      prometheus.port: "8080"
+      prometheus.path: /metrics
+
+# volumes:
+#   data:
+#     name: APP_NAME-data
+#     labels:
+#       backup.enable: "true"
+
+networks:
+  proxy:
+    external: true

@@ -1,0 +1,25 @@
+# Bloc à copier dans le repo `infra` (dossier stacks/), pas à exécuter ici.
+# Remplacer APP_NAME. Vérifier les noms de champs avec la doc Komodo de ta version :
+# https://komo.do/docs/resources
+
+[[stack]]
+name = "APP_NAME"
+tags = ["mini-app", "incubation"]
+
+[stack.config]
+server = "vm1"
+git_provider = "github.com"
+git_account = "5136siegfried"
+repo = "5136siegfried/APP_NAME"
+branch = "main"
+file_paths = ["compose.yaml"]
+
+# Redéploiement automatique quand un nouveau digest d'image est publié sur GHCR
+poll_for_updates = true
+auto_update = true
+
+# Variables non sensibles ; les secrets passent par les Variables/Secrets Komodo ([[VAR]])
+environment = """
+LOG_LEVEL=info
+BASE_DOMAIN=example.org
+"""
